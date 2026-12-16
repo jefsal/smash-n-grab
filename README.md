@@ -9,7 +9,7 @@ Small Streamlit app for visualizing San Francisco larceny-from-vehicle incidents
 This project pulls current-month incident data for `Larceny - From Vehicle` in San Francisco, saves it locally as a CSV, and displays it in a Streamlit dashboard with:
 
 - a daily incident trend chart
-- a map of reported incident locations
+- an ASCII map of reported incident locations
 
 ## Why
 
@@ -22,7 +22,8 @@ bip-maps/
 ├── .github/workflows/
 │   └── update-data.yml      # Daily GitHub Actions data refresh
 ├── assets/
-│   └── car-window-break-in.jpg
+│   ├── car-window-break-in.jpg
+│   └── sf-ascii-map.txt     # Street map drawn from DataSF street centerlines
 ├── app.py                   # Main Streamlit app
 ├── update_data.py           # Fetches current-month data from DataSF
 ├── current_month_data.csv   # Local saved dataset
