@@ -54,13 +54,15 @@ ASCII_MAP_STYLE = """
 .ascii-map pre { color: #1a6e24; font-size: 2cqw; line-height: 0.85; }
 .ascii-map b { color: #39ff14; display: inline-block; transform: scale(1.8); }
 @media (prefers-reduced-motion: no-preference) {
-    .ascii-map b { animation: appear 6s infinite backwards; }
+    .ascii-map b { animation: appear 12s infinite backwards; }
 }
 /* repeats because the map starts below the fold */
 @keyframes appear {
     0% { opacity: 0; }
-    3% { color: #fff; opacity: 1; }
-    10% { color: #39ff14; }
+    2% { color: #fff; opacity: 1; }
+    5% { color: #39ff14; }
+    60% { opacity: 1; }
+    62%, 100% { opacity: 0; }
 }
 </style>
 """
