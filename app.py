@@ -9,6 +9,7 @@ import streamlit as st
 import pandas as pd
 import os
 import json
+from collections import Counter
 from datetime import datetime
 
 
@@ -53,9 +54,11 @@ ASCII_MAP_STYLE = """
 .ascii-map { container-type: inline-size; }
 .ascii-map pre { color: #1a6e24; font-size: 2cqw; line-height: 0.85; }
 .ascii-map b { --tone: #39ff14; color: var(--tone); display: inline-block; transform: scale(1.8); }
-.ascii-map .shared { --tone: #ffd600; }
+.ascii-map .reports-2 { --tone: #ffd600; }
+.ascii-map .reports-3 { --tone: #ff3b30; }
+.ascii-map span { font-size: 0.8em; margin-right: 1.5em; }
 @media (prefers-reduced-motion: no-preference) {
-    .ascii-map b { animation: appear 12s infinite backwards; }
+    .ascii-map pre b { animation: appear 12s infinite backwards; }
 }
 /* repeats because the map starts below the fold */
 @keyframes appear {
@@ -66,6 +69,12 @@ ASCII_MAP_STYLE = """
     62%, 100% { opacity: 0; }
 }
 </style>
+"""
+
+ASCII_MAP_KEY = """
+<span><b class="reports-1">*</b>: 1 report</span>
+<span><b class="reports-2">*</b>: 2 reports</span>
+<span><b class="reports-3">*</b>: 3+ reports</span>
 """
 
 
@@ -117,17 +126,17 @@ def build_ascii_map(incidents):
     with open(ascii_map_path, encoding="utf-8") as map_f:
         grid = [list(line.rstrip("\n").ljust(MAP_COLS)) for line in map_f]
 
+    reports = Counter()
     for incident in incidents.itertuples():
         col = int((incident.longitude - WEST) / (EAST - WEST) * MAP_COLS)
         row = int((NORTH - incident.latitude) / (NORTH - SOUTH) * MAP_ROWS)
         delay = incident.incident_date.day * 0.15
-        star_class = "single"
-        if grid[row][col].startswith("<b"):
-            star_class = "shared"
-        grid[row][col] = f'<b class="{star_class}" style="animation-delay: {delay:.2f}s">*</b>'
+        reports[row, col] += 1
+        tone = min(reports[row, col], 3)
+        grid[row][col] = f'<b class="reports-{tone}" style="animation-delay: {delay:.2f}s">*</b>'
 
     map_text = "\n".join("".join(line) for line in grid)
-    return f'{ASCII_MAP_STYLE}<div class="ascii-map"><pre>{map_text}</pre></div>'
+    return f'{ASCII_MAP_STYLE}<div class="ascii-map"><pre>{map_text}</pre>{ASCII_MAP_KEY}</div>'
 
 
 try:
@@ -178,7 +187,6 @@ try:
 
         st.subheader("Incident Map")
         st.html(build_ascii_map(map_data))
-        st.caption("green: one report, yellow: two or more")
 
         st.write("Here we have the current month's Larceny from a vehicle incidents displayed over a map of San Francisco.") 
         st.write("This is possible because with most police reports latitude and longitude coordinates are included, although they only point to the nearest intersection and not the exact coordinates of the incident.")
