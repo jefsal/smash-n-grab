@@ -1,5 +1,5 @@
 import { defaults, filter, format, load, reports, stages, type Data } from './data'
-import { chart, note, setup, update } from './explore'
+import { chart, setup, update } from './explore'
 import { draw, reduced, setCamera, setPlaces, setStretch, stretch } from './map'
 import { $, dismiss } from './overlays'
 import './zoom'
@@ -44,13 +44,6 @@ function story(p: number) {
     scene.classList.toggle('first', !step)
     $('#scene p').textContent = text
     chart(years, step)
-    note(
-      format(frame.total - frame.counts[0]) +
-        ' of ' +
-        reports(frame.total) +
-        ' are on the map.',
-      ' The rest have no usable location.',
-    )
   }
   history.hidden = !step
   history.style.setProperty('--fold', String(collapse))

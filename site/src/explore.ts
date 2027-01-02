@@ -157,12 +157,6 @@ export function update() {
   $('#range').textContent = ' reports, ' + range()
   if (result.rows.length === 1) $('#range').textContent = ' report, ' + range()
   $('#mobileFilter').textContent = period.selectedOptions[0].text
-  note(
-    'Police reports, not all break-ins. ' +
-      format(result.counts[0]) +
-      ' without a mapped location.',
-    ' Dots mark the nearest intersection or block.',
-  )
   chart(result.years, undefined, Number(period.value) || d.last)
   show(selected)
   legend()
@@ -237,11 +231,4 @@ export function setup(data: Data) {
   })
   $('#zoom button').onclick = () => map.zoomIn({ animate: !reduced.matches })
   $('#zoom button:last-child').onclick = () => map.zoomOut({ animate: !reduced.matches })
-}
-
-export function note(text: string, extra: string) {
-  const more = document.createElement('span')
-  more.className = 'desktop'
-  more.textContent = extra
-  $('#note').replaceChildren(text, more)
 }
