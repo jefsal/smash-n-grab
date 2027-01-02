@@ -121,7 +121,7 @@ def main():
     if not history.empty:
         charts.history(history, first, latest, start, end)
     if not selected.empty:
-        charts.details(selected, start, end, latest)
+        charts.details(selected, start, end, first, latest)
     st.divider()
     about()
 

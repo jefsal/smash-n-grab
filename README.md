@@ -1,6 +1,6 @@
 # Smash and grab
 
-[Open the Streamlit app](https://smashandgrab.streamlit.app/) to explore reported thefts from vehicles in San Francisco since 2003. Hold Ctrl or ⌘ and scroll to zoom, drag to pan, and select a circle to see incidents near that intersection.
+[Open the Streamlit app](https://smashandgrab.streamlit.app/) to explore reported thefts from vehicles in San Francisco since 2003. Hold Ctrl or ⌘ and scroll to zoom, drag to pan, and select a circle to see the reports near that intersection.
 
 ## Exploring the reports
 

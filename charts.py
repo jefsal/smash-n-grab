@@ -11,6 +11,7 @@ GREEN = "#39ff14"
 GRAY = "#a1a1a1"
 MONO = "Geist Mono"
 SEAM = pd.Timestamp("2018-01-01")
+TOP_PLACES = 12
 
 
 def styled(chart, height):
@@ -157,13 +158,16 @@ def places(frame, start):
     if start >= SEAM:
         field = "neighborhood"
     st.subheader(f"Reports by {field}")
-    data = ranking(frame, field).rename("reports").reset_index()
+    ranked = ranking(frame, field)
+    if len(ranked) > TOP_PLACES:
+        st.caption(f"The {TOP_PLACES} with the most reports, out of {len(ranked)}.")
+    data = ranked.head(TOP_PLACES).rename("reports").reset_index()
     if data.empty:
         st.caption("No locations to rank in San Francisco.")
         return
     hover = alt.selection_point(on="pointerover", clear="pointerout", empty=False)
     chart = alt.Chart(data).mark_bar(height=12).encode(
-        y=alt.Y(f"{field}:N", sort="-x", axis=alt.Axis(labelLimit=145)),
+        y=alt.Y(f"{field}:N", sort="-x", axis=alt.Axis(labelLimit=210)),
         x=alt.X("reports:Q", axis=alt.Axis(tickCount=4, format="~s", tickMinStep=1)),
         color=alt.condition(hover, alt.value("#ededed"), alt.value(GREEN)),
         tooltip=[
@@ -174,7 +178,9 @@ def places(frame, start):
     show(chart, len(data) * 25)
 
 
-def details(frame, start, end, latest):
-    timeline(frame, start, end, latest)
+def details(frame, start, end, first, latest):
+    # the full range by month would repeat the history chart
+    if (start, end) != (first, latest) or (end - start).days < 730:
+        timeline(frame, start, end, latest)
     heatmap(frame)
     places(frame, start)
