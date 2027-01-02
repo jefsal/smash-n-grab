@@ -13,3 +13,7 @@ sf_vis.py
 .venv/
 .pytest_cache/
 data/incidents.parquet
+
+site/node_modules/
+site/dist/
+site/public/data/

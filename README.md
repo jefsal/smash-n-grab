@@ -43,3 +43,7 @@ streamlit run app.py
 Run `python update_data.py` to build an optional local snapshot at `data/incidents.parquet`. Remove that file to resume using the release.
 
 For offline tests, install `uv pip install -r requirements-dev.txt` in the same environment and run `python -m pytest`.
+
+## Scroll map
+
+The [static site](site/README.md) tells the story of the reports as you scroll, then lets you explore the full snapshot in the browser. It builds separately from Streamlit.
