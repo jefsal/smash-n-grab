@@ -27,6 +27,10 @@ GitHub Actions rebuilds the full history at 11 a.m. Pacific to include late and 
 - `data.py` caches incidents for an hour. It prefers a local snapshot, then the release, then the last 12 months directly from DataSF.
 - `.github/workflows/update-data.yml` publishes the snapshot.
 
+## Self-host
+
+From a checkout with Docker Compose, run `docker compose up -d --build --pull never` and open [localhost:8501](http://localhost:8501). See the [self-hosting guide](docs/self-hosting.md) for updates, public access and monitoring.
+
 ## Run
 
 ```bash
