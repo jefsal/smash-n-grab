@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Smash and grab | San Francisco car break-ins</title>
+    <link rel="preload" href="./Geist.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <main>
+      <div id="map"></div>
+      <canvas id="dots" aria-hidden="true"></canvas>
+      <canvas id="thin" aria-hidden="true" hidden></canvas>
+      <div id="cities" class="labels" aria-hidden="true">
+        <span data-coords="-122.447,37.786">San Francisco</span
+        ><span data-coords="-122.26,37.804">Oakland</span
+        ><span data-coords="-121.89,37.337">San Jose</span>
+      </div>
+      <div id="intro">
+        <h1>Smash<br />and grab</h1>
+        <p>
+          San Francisco car break-ins <span id="since"></span><br class="desktop" />mapped from
+          public police reports.
+        </p>
+        <button id="skip"><span>↓</span> Scroll to San Francisco</button>
+      </div>
+      <section id="scene">
+        <strong></strong>
+        <p></p>
+      </section>
+      <div id="explore" hidden>
+        <button id="timeline" aria-label="Back to the timeline">↑ Timeline</button>
+        <div class="labels desktop" aria-hidden="true">
+          <span data-coords="-122.477,37.78">Richmond</span
+          ><span data-coords="-122.488,37.751">Sunset</span
+          ><span data-coords="-122.419,37.759">Mission</span
+          ><span data-coords="-122.391,37.731">Bayview</span
+          ><span data-coords="-122.436,37.799">Marina</span
+          ><span data-coords="-122.431,37.721">Excelsior</span>
+        </div>
+        <section id="filters" class="overlay">
+          <button class="toggle" aria-expanded="false" aria-controls="fields">
+            <b>Smash and grab</b><span id="total" aria-live="polite"></span><span id="range"></span>
+            <span id="mobileFilter"></span>
+          </button>
+          <div id="fields">
+            <label>Period<select id="period"></select></label>
+            <label
+              >Vehicle<select id="vehicle">
+                <option value="-1">Locked and unlocked</option>
+                <option value="1">Locked</option>
+                <option value="0">Unlocked</option>
+              </select></label
+            >
+            <label
+              >Time of day<select id="time" aria-describedby="midnight">
+                <option value="-1">Any</option>
+                <option value="0">Midnight to 6 am</option>
+                <option value="1">6 am to noon</option>
+                <option value="2">Noon to 6 pm</option>
+                <option value="3">6 pm to midnight</option>
+              </select></label
+            >
+            <label
+              >Neighborhood<select id="area" aria-describedby="estimated">
+                <option value="-1">All</option>
+              </select></label
+            >
+            <div id="search">
+              <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+                <circle cx="6" cy="6" r="5" />
+                <path d="M10 10l5 5" /></svg
+              ><input
+                type="search"
+                placeholder="Find an intersection"
+                aria-label="Find an intersection"
+              />
+            </div>
+            <div id="suggestions"></div>
+            <div id="key"></div>
+            <div id="notes">
+              <p id="midnight">Midnight can mean an unknown time.</p>
+              <p id="estimated">Neighborhoods before 2018 are estimates.</p>
+              <p>The newest weeks are incomplete.</p>
+            </div>
+          </div>
+        </section>
+        <section id="details" class="overlay">
+          <button class="toggle" aria-expanded="false" aria-controls="reportBody">Recent</button>
+          <div id="reportBody">
+            <b></b><span id="latest"></span><span id="recent"></span>
+            <button class="close" aria-label="Close reports">×</button>
+            <div id="earlier"></div>
+          </div>
+        </section>
+        <div id="zoom" class="desktop">
+          <button aria-label="Zoom in">+</button><button aria-label="Zoom out">−</button>
+        </div>
+      </div>
+      <section id="history" aria-label="Report history" class="overlay" hidden>
+        <button
+          class="toggle"
+          aria-label="Report history"
+          aria-expanded="false"
+          aria-controls="bars"
+        ></button>
+        <div id="bars"></div>
+      </section>
+      <footer>
+        <span id="note">All points are police reports, placed at the nearest intersection.</span
+        ><span id="credit"
+          >© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> ©
+          <a href="https://openmaptiles.org/">OpenMapTiles</a>,
+          <a href="https://openfreemap.org/">OpenFreeMap</a></span
+        >
+      </footer>
+      <p id="summary" class="sr"></p>
+    </main>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
