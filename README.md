@@ -1,51 +1,31 @@
-# smash and grab
+# Smash and grab
 
-live here: https://smashandgrab.streamlit.app/
+[Open the Streamlit app](https://smashandgrab.streamlit.app/) to see daily counts and an ASCII map of reported thefts from vehicles in San Francisco for the latest month with data.
 
-Small Streamlit app for visualizing San Francisco larceny-from-vehicle incidents using publicly available police incident data from DataSF.
+## Data sources
 
-## What It Is
+DataSF publishes [historical police reports](https://data.sf.gov/d/tmnf-yvry) and [reports from 2018 onward](https://data.sf.gov/d/wg3w-h783). The app uses historical records from 2003 through 2017 for thefts and attempted thefts from locked or unlocked vehicles. From 2018 onward it uses the Larceny - From Vehicle subcategory. Each incident number counts once across all years.
 
-This project pulls current-month incident data for `Larceny - From Vehicle` in San Francisco, saves it locally as a CSV, and displays it in a Streamlit dashboard with:
+## Daily refresh
 
-- a daily incident trend chart
-- an ASCII map of reported incident locations
+GitHub Actions rebuilds the full history at 11 a.m. Pacific to include late and amended reports. It also runs manually or when the updater or workflow changes on main. A successful run replaces incidents.parquet on the [data release](https://github.com/jefsal/smash-n-grab/releases/tag/data). If validation fails, the previous snapshot stays available.
 
-## Why
+## Project structure
 
-I started this project because I was curious on what data visualization can allow us to see from the publicly available data from [DataSF](https://data.sfgov.org) on larceny from a vehicle in San Francisco. I also wanted to refresh my Python skills by using a new framework, [Streamlit](https://streamlit.io/).
-
-## Project Structure
-
-```text
-bip-maps/
-├── .github/workflows/
-│   └── update-data.yml      # Daily GitHub Actions data refresh
-├── assets/
-│   ├── car-window-break-in.jpg
-│   └── sf-ascii-map.txt     # Street map drawn from DataSF street centerlines
-├── app.py                   # Main Streamlit app
-├── update_data.py           # Fetches current-month data from DataSF
-├── current_month_data.csv   # Local saved dataset
-├── data_update_metadata.json # Last successful data refresh timestamp
-├── requirements.txt         # Python dependencies
-└── README.md
-```
-
-## Data Source
-
-Official source used by this project:
-
-- DataSF Police Department Incident Reports (2018 to Present): https://data.sfgov.org/Public-Safety/Police-Department-Incident-Reports-2018-to-Present/wg3w-h783/about_data
-
-### Daily Data Refresh
-
-GitHub Actions runs `update_data.py` once daily at 11:00 AM Pacific time, updates `current_month_data.csv`, records the successful refresh time in `data_update_metadata.json`, and commits both files back to the repository when they change.
+- `app.py` renders the chart and map using assets in `assets/`.
+- `update_data.py` fetches, deduplicates and validates reports. It stores the refresh time in the Parquet metadata.
+- `data.py` caches incidents for an hour. It prefers a local snapshot, then the release, then the last 12 months directly from DataSF.
+- `.github/workflows/update-data.yml` publishes the snapshot.
 
 ## Run
 
 ```bash
-python3 update_data.py
+uv venv --python 3.12
+source .venv/bin/activate
+uv pip install -r requirements.txt
 streamlit run app.py
 ```
 
+Run `python update_data.py` to build an optional local snapshot at `data/incidents.parquet`. Remove that file to resume using the release.
+
+For offline tests, install `uv pip install -r requirements-dev.txt` in the same environment and run `python -m pytest`.

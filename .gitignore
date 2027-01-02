@@ -9,3 +9,7 @@ sf_vis.py
 .github/workflows/*
 !.github/workflows/*.yml
 !.github/workflows/*.yaml
+
+.venv/
+.pytest_cache/
+data/incidents.parquet

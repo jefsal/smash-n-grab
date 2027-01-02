@@ -1,16 +1,12 @@
 # File: app.py
 # Author: Jeffrey Salinas
-# Description : Process local csv data about SF crime, larceny, rendered into a
-#                web page in just python using streamlit
-#
-
-# import numpy as np
-import streamlit as st
-import pandas as pd
+# Description: Display vehicle theft incidents in San Francisco.
 import os
-import json
 from collections import Counter
-from datetime import datetime
+
+import streamlit as st
+
+from data import load_incidents
 
 
 col1, col2 = st.columns(2)
@@ -26,18 +22,6 @@ with col2:
 st.divider()
 
 
-# 2025 larceny theft records 
-st.subheader("Smash and Grabs This Month")
-
-# declare the absolute csv path for curent month
-current_month_csv_path = os.path.join(
-    os.path.dirname(__file__),
-    "current_month_data.csv",
-)
-last_updated_path = os.path.join(
-    os.path.dirname(__file__),
-    "data_update_metadata.json",
-)
 ascii_map_path = os.path.join(
     os.path.dirname(__file__),
     "assets/sf-ascii-map.txt",
@@ -78,50 +62,6 @@ ASCII_MAP_KEY = """
 """
 
 
-def get_file_mtime(path):
-    try:
-        return os.path.getmtime(path)
-    except OSError:
-        return None
-
-
-# Fetch data from csv and cache
-@st.cache_data
-def load_current_month_data(csv_path, csv_mtime):
-    # read saved data from csv
-    saved_data = pd.read_csv(csv_path)
-
-    # format incident date time for dt accessor
-    saved_data["incident_date"] = pd.to_datetime(saved_data["incident_date"])
-    saved_data["incident_datetime"] = pd.to_datetime(saved_data["incident_datetime"])
-    saved_data["report_datetime"] = pd.to_datetime(saved_data["report_datetime"])
-
-    return saved_data
-
-
-# fetch the date the local csv was last updated
-@st.cache_data
-def load_last_update_date(metadata_path, metadata_mtime):
-    if metadata_mtime is None:
-        return "Unknown"
-
-    try:
-        with open(metadata_path, encoding="utf-8") as metadata_f:
-            metadata = json.load(metadata_f)
-
-        last_successful_update = datetime.fromisoformat(
-            metadata["last_successful_update"]
-        )
-    except (FileNotFoundError, KeyError, TypeError, ValueError):
-        return "Unknown"
-
-    return (
-        f"{last_successful_update:%B} "
-        f"{last_successful_update.day}, "
-        f"{last_successful_update:%Y}"
-    )
-
-
 def build_ascii_map(incidents):
     with open(ascii_map_path, encoding="utf-8") as map_f:
         grid = [list(line.rstrip("\n").ljust(MAP_COLS)) for line in map_f]
@@ -130,7 +70,9 @@ def build_ascii_map(incidents):
     for incident in incidents.itertuples():
         col = int((incident.longitude - WEST) / (EAST - WEST) * MAP_COLS)
         row = int((NORTH - incident.latitude) / (NORTH - SOUTH) * MAP_ROWS)
-        delay = incident.incident_date.day * 0.15
+        if not (0 <= row < MAP_ROWS and 0 <= col < MAP_COLS):
+            continue
+        delay = incident.occurred.day * 0.15
         reports[row, col] += 1
         tone = min(reports[row, col], 3)
         grid[row][col] = f'<b class="reports-{tone}" style="animation-delay: {delay:.2f}s">*</b>'
@@ -140,26 +82,21 @@ def build_ascii_map(incidents):
 
 
 try:
-    # read from local save csv file
-    current_month = load_current_month_data(
-        current_month_csv_path,
-        get_file_mtime(current_month_csv_path),
-    )
-    last_update_date = load_last_update_date(
-        last_updated_path,
-        get_file_mtime(last_updated_path),
-    )
-
-    if current_month.empty:
-        st.write("No incidents this month!")
+    incidents, updated = load_incidents()
+    if incidents.empty:
+        st.write("No incidents available.")
     else:
-        current_month_name = current_month["incident_date"].dt.month_name().iloc[0]
+        latest = incidents.occurred.max()
+        current_month = incidents[incidents.occurred >= latest.to_period("M").start_time]
+        last_update_date = updated.strftime("%B %d, %Y")
+        current_month_name = latest.strftime("%B %Y")
+        st.subheader(f"Smash and Grabs in {current_month_name}")
 
         # categorize incidents by day for chart readability
         # dt.normalize() to remove time, group all incidents on the same day
         current_month_per_day = (
                 current_month.assign(
-                    incident_day=current_month["incident_date"].dt.normalize()
+                    incident_day=current_month["occurred"].dt.normalize()
                 )
                 .groupby("incident_day")
                 .size()
@@ -168,11 +105,10 @@ try:
         )
 
         st.write("Larceny - from vehicle")
-        # summarize metrics, verify query to local csv worked successfully
 
         col3, col4 = st.columns(2)
         with col3:
-            st.caption(f"rows loaded from local csv: {len(current_month)}")
+            st.caption(f"incidents: {len(current_month)}")
 
         with col4:
             st.caption(f"data last updated on: {last_update_date}")
@@ -188,7 +124,7 @@ try:
         st.subheader("Incident Map")
         st.html(build_ascii_map(map_data))
 
-        st.write("Here we have the current month's Larceny from a vehicle incidents displayed over a map of San Francisco.") 
+        st.write("The map shows incidents with known locations.")
         st.write("This is possible because with most police reports latitude and longitude coordinates are included, although they only point to the nearest intersection and not the exact coordinates of the incident.")
 except FileNotFoundError:
     st.error("The saved local file was not found")
