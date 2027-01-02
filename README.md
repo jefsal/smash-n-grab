@@ -8,7 +8,7 @@ DataSF publishes [historical police reports](https://data.sf.gov/d/tmnf-yvry) an
 
 ## Daily refresh
 
-GitHub Actions rebuilds the full history at 11 a.m. Pacific to include late and amended reports. It also runs manually or when the updater or workflow changes on main. A successful run replaces incidents.parquet on the [data release](https://github.com/jefsal/smash-n-grab/releases/tag/data). If validation fails, the previous snapshot stays available. This can happen in January before the first reports of the year appear.
+GitHub Actions rebuilds the full history at 11 a.m. Pacific to include late and amended reports. It also runs manually or when the updater or workflow changes on main. A successful run replaces incidents.parquet on the [data release](https://github.com/jefsal/smash-n-grab/releases/tag/data). If validation fails, the previous snapshot stays available.
 
 ## Project structure
 

@@ -20,6 +20,7 @@ from urllib3.util.retry import Retry
 OUT_FILE = Path(__file__).parent / "data" / "incidents.parquet"
 LOCAL_TZ = ZoneInfo("America/Los_Angeles")
 PAGE_SIZE = 50_000
+REPORT_LAG_DAYS = 21  # a new year can have no reports for its first days
 OLD_FIELDS = "incidntnum,date,time,descript,pddistrict,resolution,address,x,y"
 NEW_FIELDS = (
     "incident_datetime,report_datetime,incident_number,report_type_description,"
@@ -164,11 +165,12 @@ def validate(frame, now):
         raise ValueError(f"Missing columns: {sorted(missing)}")
     if len(frame) <= 300_000:
         raise ValueError(f"Too few incidents: {len(frame)}")
-    years = set(range(2003, now.year + 1)) - set(frame.occurred.dt.year)
+    oldest_allowed = now.date() - timedelta(days=REPORT_LAG_DAYS)
+    years = set(range(2003, oldest_allowed.year + 1)) - set(frame.occurred.dt.year)
     if years:
         raise ValueError(f"Missing years: {sorted(years)}")
     latest = frame.occurred.max().date()
-    if not now.date() - timedelta(days=21) <= latest <= now.date():
+    if not oldest_allowed <= latest <= now.date():
         raise ValueError(f"Unexpected latest incident date: {latest}")
 
 

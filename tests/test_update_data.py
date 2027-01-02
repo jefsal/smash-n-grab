@@ -66,6 +66,14 @@ def test_failed_validation_preserves_snapshot(tmp_path, monkeypatch):
     assert path.read_bytes() == b"previous"
 
 
+def test_validation_tolerates_a_year_without_reports_yet():
+    days = pd.date_range("2003-01-01", "2026-12-31", periods=300_001)
+    frame = pd.DataFrame({"occurred": days}).reindex(columns=data.COLUMNS)
+    data.validate(frame, datetime(2027, 1, 1))
+    with pytest.raises(ValueError, match="Missing years"):
+        data.validate(frame, datetime(2027, 2, 1))
+
+
 def test_release_fallback(tmp_path, monkeypatch):
     import data as loader
 
