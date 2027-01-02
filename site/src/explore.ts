@@ -1,5 +1,5 @@
 import { date, defaults, filter, format, month, reports, type Data, type Result } from './data'
-import { draw, map, onPick, phone, reduced } from './map'
+import { dotSize, draw, map, onPick, phone, reduced } from './map'
 import { $, dismiss, pin } from './overlays'
 
 const period = $<HTMLSelectElement>('#period')
@@ -157,12 +157,15 @@ export function update() {
   $('#range').textContent = ' reports, ' + range()
   if (result.rows.length === 1) $('#range').textContent = ' report, ' + range()
   $('#mobileFilter').textContent = period.selectedOptions[0].text
-  $('#note').textContent =
-    reports(result.counts[0]) +
-    ' without a mapped location. Locations show the nearest intersection or block.'
-  legend()
+  note(
+    'Police reports, not all break-ins. ' +
+      format(result.counts[0]) +
+      ' without a mapped location.',
+    ' Dots mark the nearest intersection or block.',
+  )
   chart(result.years, undefined, Number(period.value) || d.last)
   show(selected)
+  legend()
   suggestions()
 }
 
@@ -170,10 +173,12 @@ function legend() {
   const key = $('#key')
   key.replaceChildren()
   const max = result.counts.subarray(1).reduce((a, b) => Math.max(a, b), 0)
-  for (const n of new Set([1, Math.min(10, max), max])) {
+  let middle = 10
+  if (max > 200) middle = 100
+  for (const n of new Set([1, Math.min(middle, max), max])) {
     if (!max) break
     const dot = document.createElement('i')
-    dot.style.width = Math.min(48, 3.1 * Math.sqrt(n)) + 'px'
+    dot.style.width = Math.min(48, 2 * dotSize(n)) + 'px'
     key.append(dot, format(n))
   }
   if (max) key.append(' reports')
@@ -232,4 +237,11 @@ export function setup(data: Data) {
   })
   $('#zoom button').onclick = () => map.zoomIn({ animate: !reduced.matches })
   $('#zoom button:last-child').onclick = () => map.zoomOut({ animate: !reduced.matches })
+}
+
+export function note(text: string, extra: string) {
+  const more = document.createElement('span')
+  more.className = 'desktop'
+  more.textContent = extra
+  $('#note').replaceChildren(text, more)
 }

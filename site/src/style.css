@@ -196,7 +196,7 @@ a {
 }
 #total {
   font: 500 44px/48px Geist;
-  letter-spacing: -0.05em;
+  letter-spacing: -0.03em;
   margin: 28px 0 4px;
 }
 #range {
@@ -578,6 +578,10 @@ body:not(.active) #history .toggle {
   }
   #bars button:last-child {
     align-items: end;
+  }
+  /* the caption already gives this count, and it would cover the bars */
+  body:not(.active) #bars button:last-child span {
+    font-size: 0;
   }
   .active #history:not(.open) #bars button:last-child {
     min-width: 53px;

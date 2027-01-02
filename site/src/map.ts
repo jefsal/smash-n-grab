@@ -113,6 +113,7 @@ let points: MercatorCoordinate[] = []
 let counts = new Uint32Array(0) as Uint32Array
 let selected = 0
 let mode = 'recent'
+let density = 0
 let interactive = false
 let baseZoom = camera(0.5).zoom
 let lastCamera = -1
@@ -135,6 +136,7 @@ export function setPlaces(places: Place[]) {
 export function draw(values: Uint32Array, stage: string, id = 0) {
   counts = values
   mode = stage
+  density = crowding(values)
   selected = id
   paint()
 }
@@ -147,11 +149,21 @@ function projection() {
     (point.y - c.y) * size + innerHeight / 2,
   ]
 }
-function radius(n: number) {
-  let r = 1.55 * Math.sqrt(n)
+// 0 for a typical year now, 1 for the full history
+function crowding(values: Uint32Array) {
+  let total = 0
+  for (let i = 1; i < values.length; i++) total += values[i]
+  return Math.max(0, Math.min(1, Math.log(total / 3500) / Math.log(370000 / 3500)))
+}
+export function dotSize(n: number) {
+  // busier selections get smaller, fainter dots so the streets stay visible
+  let r = 1.55 * 0.155 ** density * Math.sqrt(n) + 0.29 * density
   if (mode === 'jan') r = 2.1 * Math.sqrt(n)
-  if (mode === 'history') r = 0.24 * Math.sqrt(n) + 0.29
   if (phone.matches) r *= 0.72
+  return Math.max(0.55, r)
+}
+function radius(n: number) {
+  let r = dotSize(n)
   if (interactive) r *= Math.min(2, 2 ** ((map.getZoom() - baseZoom) * 0.4))
   return Math.max(0.55, Math.min(24, r))
 }
@@ -162,8 +174,7 @@ function circle(x: number, y: number, r: number) {
 function paint() {
   const project = projection()
   ctx.clearRect(0, 0, innerWidth, innerHeight)
-  ctx.fillStyle = 'rgba(57,255,20,.62)'
-  if (mode === 'history') ctx.fillStyle = 'rgba(57,255,20,.29)'
+  ctx.fillStyle = `rgba(57,255,20,${mix(0.62, 0.29, density)})`
   if (mode === 'jan') ctx.fillStyle = 'rgba(57,255,20,.85)'
   for (let i = 1; i < counts.length; i++) {
     if (!counts[i]) continue
