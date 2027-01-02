@@ -1,5 +1,6 @@
 import { MercatorCoordinate } from 'maplibre-gl'
 import { home, interactive, map, reduced } from './map'
+import { cancelPull, justLeft, pullBack, pulling } from './pull'
 
 const perPixel = 1 / 450
 let owner = 'page'
@@ -73,6 +74,7 @@ function glide() {
 }
 
 function stop() {
+  if (pulling()) cancelPull()
   cancelAnimationFrame(frame)
   frame = 0
 }
@@ -88,7 +90,7 @@ function returnHome() {
   const end = home()
   if (map.getZoom() - end.zoom > 0.02) return false
   stop()
-  // the next scroll up leaves the map, so line it up with the story first
+  // the next scroll up pulls toward the story, so line the map up with it first
   if (!atHome() && !map.isMoving())
     map.easeTo({ ...end, duration: 250, animate: !reduced.matches })
   return true
@@ -109,8 +111,14 @@ function pinch(delta: number) {
 function onWheel(event: WheelEvent) {
   const delta = pixels(event)
   const fresh = isNew(event, delta)
+  const gap = event.timeStamp - lastTime
   lastTime = event.timeStamp
   lastDelta = delta
+  // the pull that broke free should not carry on through the whole story
+  if (owner === 'pull' && gap < 150 && justLeft(fresh)) {
+    event.preventDefault()
+    return
+  }
   if (!interactive) {
     owner = 'page'
     return
@@ -118,19 +126,25 @@ function onWheel(event: WheelEvent) {
   pointer = [event.clientX * 2, event.clientY * 2]
   if (event.ctrlKey || event.metaKey) {
     event.preventDefault()
+    if (pulling()) cancelPull()
     pinch(delta)
     return
   }
   if (!delta || scrollsPanel(event)) return
   if (fresh) {
     owner = 'map'
-    if (delta < 0 && atHome()) owner = 'page'
+    if (delta < 0 && (pulling() || atHome())) owner = 'pull'
   }
   // leftover momentum from the story should not throw the map forward
   if (owner === 'page') return
   // browsers will not let us stop a scroll that already started
   if (!event.cancelable && delta < 0) return
   event.preventDefault()
+  if (owner === 'pull') {
+    pullBack(Math.abs(delta), gap, fresh)
+    return
+  }
+  if (pulling()) cancelPull()
   scroll(delta)
 }
 
