@@ -13,6 +13,8 @@ from pydeck.bindings.json_tools import default_serialize
 BRYANT = "800 Block of Bryant St"
 COORDS = ["longitude", "latitude"]
 LAYER = "intersections"
+# CARTO dark matter, recolored so water matches the page background
+MAP_STYLE = "app/static/map-style.json"
 TOOLTIP = {
     "html": "<b>{name}</b><br/>{total}<br/>Latest incident · {latest}",
     "style": {
@@ -235,7 +237,7 @@ def render_map(incidents: pd.DataFrame, key: str = "map") -> None:
     chart, details = st.columns([2.4, 1], gap="medium")
     with chart:
         deck = _MapDeck(
-            layers=[_layer(points)], map_style="dark", tooltip=TOOLTIP,
+            layers=[_layer(points)], map_style=MAP_STYLE, tooltip=TOOLTIP,
             initial_view_state=pdk.ViewState(latitude=37.765, longitude=-122.439, zoom=zoom),
             views=[pdk.View(type="MapView", controller={"scrollZoom": {"speed": 0.005}})],
         )
