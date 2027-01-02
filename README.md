@@ -1,6 +1,12 @@
 # Smash and grab
 
-[Open the Streamlit app](https://smashandgrab.streamlit.app/) to see daily counts for the latest month and explore the last 12 months of thefts from vehicles in San Francisco. Hold Ctrl or ⌘ and scroll to zoom, drag to pan, and select a circle to see incidents near that intersection.
+[Open the Streamlit app](https://smashandgrab.streamlit.app/) to explore reported thefts from vehicles in San Francisco since 2003. Hold Ctrl or ⌘ and scroll to zoom, drag to pan, and select a circle to see the reports near that intersection.
+
+## Exploring the reports
+
+Citywide figures compare the latest 12 months with the preceding 12 months and the busiest completed calendar year. Time ranges end on the latest incident date. Filter by police district and vehicle lock status, or drag across the monthly history to set custom dates. The history keeps the full time axis while the other charts follow the selection.
+
+The current month is dimmed because reports arrive late. The dashed line marks the switch between datasets in January 2018. Counts differ by about 6% in overlapping months. Midnight can stand in for unknown times. Rankings exclude Out of SF and use neighborhoods for selections starting in 2018 or later.
 
 ## Data sources
 
@@ -12,8 +18,11 @@ GitHub Actions rebuilds the full history at 11 a.m. Pacific to include late and 
 
 ## Project structure
 
-- `app.py` renders the page and daily chart.
+- `app.py` renders the page and its filters.
 - `map_view.py` groups incidents by location and displays the interactive map and details.
+- `reports.py` filters incidents and calculates the citywide figures.
+- `charts.py` aggregates reports for the monthly history, selected timeline, weekday and hour heatmap, and location rankings.
+- `static/` contains the Geist and Geist Mono variable fonts from Vercel and their SIL Open Font License.
 - `update_data.py` fetches, deduplicates and validates reports. It stores the refresh time in the Parquet metadata.
 - `data.py` caches incidents for an hour. It prefers a local snapshot, then the release, then the last 12 months directly from DataSF.
 - `.github/workflows/update-data.yml` publishes the snapshot.

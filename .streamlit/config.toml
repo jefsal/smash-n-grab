@@ -1,9 +1,29 @@
 [server]
 enableStaticServing = true
 
+[client]
+toolbarMode = "minimal"
+
 [theme]
 base = "dark"
-font = "monospace"
+font = "Geist"
+headingFont = "Geist"
+codeFont = "Geist Mono"
 primaryColor = "#39ff14"
 backgroundColor = "#0a0a0a"
-chartCategoricalColors = ["#39ff14"]
+secondaryBackgroundColor = "#171717"
+textColor = "#ededed"
+grayTextColor = "#a1a1a1"
+linkColor = "#ededed"
+borderColor = "rgba(255,255,255,0.1)"
+showWidgetBorder = true
+
+[[theme.fontFaces]]
+family = "Geist"
+url = "app/static/Geist.woff2"
+weight = "100 900"
+
+[[theme.fontFaces]]
+family = "Geist Mono"
+url = "app/static/GeistMono.woff2"
+weight = "100 900"

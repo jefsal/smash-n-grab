@@ -16,7 +16,7 @@ LAYER = "intersections"
 # CARTO dark matter, recolored so water matches the page background
 MAP_STYLE = "app/static/map-style.json"
 TOOLTIP = {
-    "html": "<b>{name}</b><br/>{total}<br/>Latest incident · {latest}",
+    "html": "<b>{name}</b><br/>{total}<br/>Latest report · {latest}",
     "style": {
         "backgroundColor": "#0a0a0a",
         "color": "#ededed",
@@ -127,8 +127,8 @@ def _points(frame):
 def _layer(points):
     data = points[COORDS].copy()
     data["name"] = points.name.map(escape)
-    data["total"] = points.n.astype(str) + " incidents"
-    data.loc[points.n == 1, "total"] = "1 incident"
+    data["total"] = points.n.astype(str) + " reports"
+    data.loc[points.n == 1, "total"] = "1 report"
     data["latest"] = points.latest.dt.strftime("%b %-d, %Y")
     # cap the largest initial circle at about 15 px across date ranges
     scale = min(55, 400 / np.sqrt(points.n.max()))
@@ -150,7 +150,7 @@ def _layer(points):
 
 def _ranking(points):
     st.markdown("#### Top intersections")
-    st.caption("Select a circle to see individual incidents.")
+    st.caption("Select a circle to see individual reports.")
     rows = [
         f'<div class="incident-row"><span>{escape(p.name)}</span><strong>{p.n:,}</strong></div>'
         for p in points.head(10).itertuples()
@@ -168,9 +168,9 @@ def _description(value):
 
 def _details(rows, name):
     st.markdown(f"#### {name}")
-    total = f"{len(rows):,} incidents"
+    total = f"{len(rows):,} reports"
     if len(rows) == 1:
-        total = "1 incident"
+        total = "1 report"
     st.write(f"{total} · {rows.locked.mean():.0%} from locked cars")
     st.caption("Select the circle again to clear.")
     items = []
@@ -210,15 +210,15 @@ def _sidebar(frame, points, event):
 
 def render_map(incidents: pd.DataFrame, key: str = "map") -> None:
     if incidents.empty:
-        st.caption("No incidents match these filters.")
+        st.caption("No reports match these filters.")
         return
     points, excluded = _points(incidents)
     missing = len(incidents) - points.n.sum()
     caption = "Locations show the nearest intersection or block, not exact addresses."
     if missing == 1:
-        caption += " 1 incident is off the map."
+        caption += " 1 report is off the map."
     else:
-        caption += f" {missing:,} incidents are off the map."
+        caption += f" {missing:,} reports are off the map."
     if excluded:
         caption += f" This includes {excluded:,} before 2018 at {BRYANT}, a likely placeholder."
     if points.empty:
