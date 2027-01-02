@@ -1,0 +1,6 @@
+**
+!/*.py
+!requirements.txt
+!.streamlit/config.toml
+!assets/**
+!static/**

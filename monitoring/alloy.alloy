@@ -1,0 +1,10 @@
+prometheus.scrape "smash_n_grab" {
+	targets = [{
+		"__address__" = "127.0.0.1:8501",
+		"instance"    = "smash-n-grab-local",
+	}]
+	job_name        = "smash-n-grab"
+	metrics_path    = "/_stcore/metrics"
+	scrape_interval = "15s"
+	forward_to      = [prometheus.remote_write.metrics_service.receiver]
+}

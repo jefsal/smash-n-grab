@@ -1,0 +1,6 @@
+scrape_configs:
+  - job_name: smash-n-grab
+    scrape_interval: 15s
+    metrics_path: /_stcore/metrics
+    static_configs:
+      - targets: ["app:8501"]
