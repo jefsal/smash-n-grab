@@ -1,115 +1,193 @@
 # File: update_data.py
 # Author: Jeffrey Salinas
-# Description: Fetch data from DataSF API and save to csv, 
-#               sf_vis.py will read from csv
+# Description: Rebuild the San Francisco history of thefts from vehicles.
 import os
-import csv
-import io
-import json
-from datetime import datetime
+import re
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
+from io import BytesIO
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 from zoneinfo import ZoneInfo
+
+import pandas as pd
+import pyarrow as pa
+import pyarrow.parquet as pq
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
-# declare absolute output file and path, easy access for streamlit
-OUT_FILE = os.path.join(
-    os.path.dirname(__file__),
-    "current_month_data.csv",
-)
-LAST_UPDATED_FILE = os.path.join(
-    os.path.dirname(__file__),
-    "data_update_metadata.json",
-)
-DATA_URL = "https://data.sfgov.org/resource/wg3w-h783.csv"
+OUT_FILE = Path(__file__).parent / "data" / "incidents.parquet"
 LOCAL_TZ = ZoneInfo("America/Los_Angeles")
-EXPECTED_COLUMNS = {
-    "incident_datetime",
-    "incident_date",
-    "report_datetime",
-    "incident_subcategory",
-    "latitude",
-    "longitude",
-}
+PAGE_SIZE = 50_000
+OLD_FIELDS = "incidntnum,date,time,descript,pddistrict,resolution,address,x,y"
+NEW_FIELDS = (
+    "incident_datetime,report_datetime,incident_number,report_type_description,"
+    "incident_description,resolution,intersection,police_district,"
+    "analysis_neighborhood,latitude,longitude"
+)
+OLD_FILTER = (
+    "date >= '2003-01-01' AND date < '2018-01-01' AND ("
+    "descript like '%FROM LOCKED AUTO' OR descript like '%FROM UNLOCKED AUTO' "
+    "OR descript IN ('ATTEMPTED THEFT FROM LOCKED VEHICLE',"
+    "'ATTEMPTED THEFT FROM UNLOCKED VEHICLE'))"
+)
+COLUMNS = [
+    "incident_number", "occurred", "reported", "description", "locked",
+    "resolution", "intersection", "district", "neighborhood", "latitude", "longitude",
+]
 
 
-def get_month_window(today=None):
-    today = today or datetime.now(LOCAL_TZ)
-    month_start = today.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-
-    if month_start.month == 12:
-        next_month_start = month_start.replace(year=month_start.year + 1, month=1)
-    else:
-        next_month_start = month_start.replace(month=month_start.month + 1)
-
-    return month_start, next_month_start
-
-
-def validate_csv(csv_text):
-    reader = csv.DictReader(io.StringIO(csv_text))
-    columns = set(reader.fieldnames or [])
-    missing_columns = EXPECTED_COLUMNS - columns
-    if missing_columns:
-        missing = ", ".join(sorted(missing_columns))
-        raise ValueError(f"DataSF response missing expected columns: {missing}")
+def query(dataset, **params):
+    retries = Retry(total=3, backoff_factor=1, status_forcelist=(429, 500, 502, 503, 504))
+    with requests.Session() as session:
+        session.mount("https://", HTTPAdapter(max_retries=retries))
+        response = session.get(
+            f"https://data.sf.gov/resource/{dataset}.csv",
+            params={f"${key}": value for key, value in params.items()},
+            timeout=(10, 90),
+        )
+        response.raise_for_status()
+        return pd.read_csv(BytesIO(response.content), dtype="string")
 
 
-def save_update_metadata():
-    metadata = {
-        "last_successful_update": datetime.now(LOCAL_TZ).isoformat(timespec="seconds")
-    }
+def fetch_pages(dataset, fields, where):
+    count = int(query(dataset, select="count(*)", where=where).iat[0, 0])
 
-    with open(LAST_UPDATED_FILE, "w", encoding="utf-8") as metadata_f:
-        json.dump(metadata, metadata_f, indent=2)
-        metadata_f.write("\n")
+    def page(offset):
+        return query(
+            dataset, select=fields, where=where, order=":id",
+            limit=PAGE_SIZE, offset=offset,
+        )
 
-
-# fetch current month data daily with filters
-def fetch_current_month_data():
-    # format dates for SoQL query compatability
-    month_start, next_month_start = get_month_window()
-    f_month_start = month_start.strftime("%Y-%m-%d")
-    f_next_month_start = next_month_start.strftime("%Y-%m-%d")
-
-    # SoQL filter to only fetch from the API the
-    #   subcategory "Larceny - from vehicle"
-    #   incidents after the first day of the month
-    #       AND
-    #   incidents before the the first day of next month
-    where_filter = (
-        'incident_subcategory = "Larceny - From Vehicle" '
-        f"AND incident_date >= '{f_month_start}' "
-        f"AND incident_date < '{f_next_month_start}'"
-    ) 
-
-    # API call parameters
-    params = {
-        "$where": where_filter,
-        "$order": "incident_datetime ASC",
-        "$limit": "50000",
-    }
-
-    # API call and catch HTTP errors
-    response = requests.get(DATA_URL, params=params, timeout=30)
-    response.raise_for_status()
-
-    return response
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        rows = pd.concat(pool.map(page, range(0, max(count, 1), PAGE_SIZE)), ignore_index=True)
+    if len(rows) != count:
+        raise ValueError(f"{dataset}: expected {count} rows, received {len(rows)}")
+    return rows
 
 
-# save data to file and return rows saved
-def save_monthly_data_to_file():
-    # save current month data to csv file
-    current_data = fetch_current_month_data()
-    validate_csv(current_data.text)
+def fetch_recent(start):
+    where = (
+        "incident_subcategory = 'Larceny - From Vehicle' "
+        f"AND incident_datetime >= '{start:%Y-%m-%d}'"
+    )
+    return fetch_pages("wg3w-h783", NEW_FIELDS, where)
 
-    with open(OUT_FILE, "w", encoding="utf-8", newline="") as out_f:
-        out_f.write(current_data.text)
 
-    save_update_metadata()
+def format_intersection(value):
+    value = re.sub(r"\s*[\\/]\s*", " & ", value.title())
+    value = re.sub(r"\b0*(\d+)(St|Nd|Rd|Th)\b", lambda m: m[1] + m[2].lower(), value)
+    return value.replace(" Block Of ", " Block of ")
 
-    # count data rows, excluding the header
-    total_rows = max(len(current_data.text.splitlines()) - 1, 0)
-    return total_rows
+
+def normalize_old(rows):
+    locked = rows.descript.str.contains("FROM LOCKED")
+    vehicle = locked.map({True: "Locked", False: "Unlocked"})
+    kind = rows.descript.str.split().str[0].map({
+        "PETTY": "Petty", "GRAND": "Grand", "ATTEMPTED": "Att.",
+    })
+    return pd.DataFrame({
+        "incident_number": rows.incidntnum,
+        "occurred": pd.to_datetime(rows.date.str[:10] + " " + rows.time),
+        "reported": pd.NaT,
+        "description": "Theft, From " + vehicle + " Vehicle, " + kind,
+        "locked": locked,
+        "resolution": rows.resolution.str.title().replace("None", "No resolution"),
+        "intersection": rows.address,
+        "district": rows.pddistrict.str.title(),
+        "neighborhood": pd.NA,
+        "latitude": rows.y,
+        "longitude": rows.x,
+        "supplement": False,
+    })
+
+
+def normalize_new(rows):
+    return pd.DataFrame({
+        "incident_number": rows.incident_number,
+        "occurred": pd.to_datetime(rows.incident_datetime),
+        "reported": pd.to_datetime(rows.report_datetime),
+        "description": rows.incident_description,
+        "locked": rows.incident_description.str.contains("From Locked"),
+        "resolution": rows.resolution,
+        "intersection": rows.intersection,
+        "district": rows.police_district,
+        "neighborhood": rows.analysis_neighborhood,
+        "latitude": rows.latitude,
+        "longitude": rows.longitude,
+        "supplement": rows.report_type_description.str.contains("Supplement", na=False),
+    })
+
+
+def clean_coordinates(frame):
+    lat = pd.to_numeric(frame.latitude, errors="coerce").astype(float)
+    lon = pd.to_numeric(frame.longitude, errors="coerce").astype(float)
+    # use the map bounds to reject placeholder coordinates
+    valid = lat.between(37.705, 37.835) & lon.between(-122.52, -122.355)
+    frame["latitude"] = lat.where(valid)
+    frame["longitude"] = lon.where(valid)
+
+
+def prepare_incidents(rows):
+    frame = rows.copy()
+    clean_coordinates(frame)
+    frame["missing_location"] = frame.latitude.isna()
+    frame = (
+        frame.sort_values(["supplement", "missing_location", "reported"])
+        .drop_duplicates("incident_number")[COLUMNS]
+        .sort_values("occurred", ignore_index=True)
+    )
+    frame["locked"] = frame.locked.astype("boolean")
+    frame["incident_number"] = frame.incident_number.astype("string")
+    frame["intersection"] = frame.intersection.astype("category").map(
+        format_intersection, na_action="ignore"
+    )
+    for column in ["description", "resolution", "intersection", "district", "neighborhood"]:
+        frame[column] = frame[column].astype("category")
+    return frame
+
+
+def fetch_incidents(start=datetime(2003, 1, 1)):
+    frames = []
+    if start.year < 2018:
+        old = normalize_old(fetch_pages("tmnf-yvry", OLD_FIELDS, OLD_FILTER))
+        frames.append(old[old.occurred >= start])
+        start = datetime(2018, 1, 1)
+    frames.append(normalize_new(fetch_recent(start)))
+    return prepare_incidents(pd.concat(frames, ignore_index=True))
+
+
+def validate(frame, now):
+    missing = set(COLUMNS) - set(frame.columns)
+    if missing:
+        raise ValueError(f"Missing columns: {sorted(missing)}")
+    if len(frame) <= 300_000:
+        raise ValueError(f"Too few incidents: {len(frame)}")
+    years = set(range(2003, now.year + 1)) - set(frame.occurred.dt.year)
+    if years:
+        raise ValueError(f"Missing years: {sorted(years)}")
+    latest = frame.occurred.max().date()
+    if not now.date() - timedelta(days=21) <= latest <= now.date():
+        raise ValueError(f"Unexpected latest incident date: {latest}")
+
+
+def save_incidents(frame, now):
+    validate(frame, now)
+    table = pa.Table.from_pandas(frame, preserve_index=False)
+    metadata = dict(table.schema.metadata)
+    metadata[b"updated_at"] = now.isoformat(timespec="seconds").encode()
+    OUT_FILE.parent.mkdir(exist_ok=True)
+    with NamedTemporaryFile(dir=OUT_FILE.parent, delete=False) as temp:
+        path = Path(temp.name)
+    try:
+        pq.write_table(table.replace_schema_metadata(metadata), path, compression="zstd")
+        os.replace(path, OUT_FILE)
+    finally:
+        path.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
-    saved_data_rows = save_monthly_data_to_file()
-    print(f"Saved {saved_data_rows} rows to {OUT_FILE}")
+    incidents = fetch_incidents()
+    save_incidents(incidents, datetime.now(LOCAL_TZ))
+    print(f"Saved {len(incidents):,} incidents to {OUT_FILE}")

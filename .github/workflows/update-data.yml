@@ -5,6 +5,14 @@ on:
     - cron: "0 11 * * *"
       timezone: "America/Los_Angeles"
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - update_data.py
+      - .github/workflows/update-data.yml
+
+concurrency:
+  group: refresh-incidents
 
 permissions:
   contents: write
@@ -26,18 +34,14 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
 
-      - name: Refresh current-month data
+      - name: Rebuild and validate incident history
         run: python update_data.py
 
-      - name: Commit updated data files
+      - name: Publish incident history
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [ -z "$(git status --porcelain -- current_month_data.csv data_update_metadata.json)" ]; then
-            echo "No data changes to commit."
-            exit 0
+          if ! gh release view data > /dev/null; then
+            gh release create data --title "Incident data" --notes "Daily incident history" --latest=false
           fi
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add current_month_data.csv data_update_metadata.json
-          git commit -m "Update current month crime data"
-          git push
+          gh release upload data data/incidents.parquet --clobber
