@@ -12,6 +12,7 @@ import update_data as data
 @pytest.mark.parametrize(("raw", "expected"), [
     (r"03RD ST \ EGBERT AVE", "3rd St & Egbert Ave"),
     ("11TH ST / FOLSOM ST", "11th St & Folsom St"),
+    ("500 Block of JOHNFKENNEDY DR", "500 Block of John F Kennedy Dr"),
     ("800 Block of BRYANT ST", "800 Block of Bryant St"),
 ])
 def test_intersection(raw, expected):

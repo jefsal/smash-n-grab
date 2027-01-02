@@ -33,6 +33,16 @@ OLD_FILTER = (
     "OR descript IN ('ATTEMPTED THEFT FROM LOCKED VEHICLE',"
     "'ATTEMPTED THEFT FROM UNLOCKED VEHICLE'))"
 )
+# the old dataset joins some multi-word street names
+JOINED_NAMES = {
+    "Vanness": "Van Ness", "Northpoint": "North Point", "Johnfkennedy": "John F Kennedy",
+    "Pointlobos": "Point Lobos", "Deharo": "De Haro", "Rhodeisland": "Rhode Island",
+    "Chinabasin": "China Basin", "Johnmuir": "John Muir", "Twinpeaks": "Twin Peaks",
+    "Diamondheights": "Diamond Heights", "Newmontgomery": "New Montgomery",
+    "Fairoaks": "Fair Oaks", "Lasalle": "La Salle", "Henryadams": "Henry Adams",
+    "Bowlinggreen": "Bowling Green", "Johnfshelley": "John F Shelley",
+    "Sancarlos": "San Carlos", "Missionrock": "Mission Rock",
+}
 COLUMNS = [
     "incident_number", "occurred", "reported", "description", "locked",
     "resolution", "intersection", "district", "neighborhood", "latitude", "longitude",
@@ -79,6 +89,7 @@ def fetch_recent(start):
 def format_intersection(value):
     value = re.sub(r"\s*[\\/]\s*", " & ", value.title())
     value = re.sub(r"\b0*(\d+)(St|Nd|Rd|Th)\b", lambda m: m[1] + m[2].lower(), value)
+    value = re.sub(r"[A-Za-z]+", lambda m: JOINED_NAMES.get(m[0], m[0]), value)
     return value.replace(" Block Of ", " Block of ")
 
 
