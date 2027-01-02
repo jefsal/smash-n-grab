@@ -2,6 +2,7 @@ import { defaults, filter, format, load, reports, stages, type Data } from './da
 import { chart, note, setup, update } from './explore'
 import { draw, reduced, setCamera, setPlaces } from './map'
 import { $, dismiss } from './overlays'
+import './zoom'
 
 const intro = $('#intro')
 const scene = $('#scene')

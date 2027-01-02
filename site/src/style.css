@@ -861,3 +861,7 @@ body:not(.active) #history .toggle {
     opacity: 0;
   }
 }
+#fields,
+#earlier {
+  overscroll-behavior: contain;
+}

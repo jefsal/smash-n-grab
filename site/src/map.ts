@@ -89,6 +89,8 @@ function camera(p: number) {
   return { center: center.toLngLat(), zoom: z }
 }
 
+export const home = () => camera(0.5)
+
 export const map = new GLMap({
   container: 'map',
   pixelRatio: devicePixelRatio / 2,
@@ -104,6 +106,7 @@ export const map = new GLMap({
   boxZoom: false,
   fadeDuration: 0,
   renderWorldCopies: false,
+  maxZoom: 18,
 })
 map.touchZoomRotate.disableRotation()
 map.getCanvas().tabIndex = -1
@@ -114,7 +117,8 @@ let counts = new Uint32Array(0) as Uint32Array
 let selected = 0
 let mode = 'recent'
 let density = 0
-let interactive = false
+let sparse = 0
+export let interactive = false
 let baseZoom = camera(0.5).zoom
 let lastCamera = -1
 
@@ -136,7 +140,12 @@ export function setPlaces(places: Place[]) {
 export function draw(values: Uint32Array, stage: string, id = 0) {
   counts = values
   mode = stage
-  density = crowding(values)
+  let total = 0
+  for (let i = 1; i < values.length; i++) total += values[i]
+  // 0 for a typical year now, 1 for the full history
+  density = between(total, 3500, 370000)
+  // 1 for a month or less, 0 for the busiest years
+  sparse = 1 - between(total, 300, 30000)
   selected = id
   paint()
 }
@@ -149,16 +158,16 @@ function projection() {
     (point.y - c.y) * size + innerHeight / 2,
   ]
 }
-// 0 for a typical year now, 1 for the full history
-function crowding(values: Uint32Array) {
-  let total = 0
-  for (let i = 1; i < values.length; i++) total += values[i]
-  return Math.max(0, Math.min(1, Math.log(total / 3500) / Math.log(370000 / 3500)))
+function between(total: number, low: number, high: number) {
+  return Math.max(0, Math.min(1, Math.log(total / low) / Math.log(high / low)))
 }
 export function dotSize(n: number) {
   // busier selections get smaller, fainter dots so the streets stay visible
-  let r = 1.55 * 0.155 ** density * Math.sqrt(n) + 0.29 * density
-  if (mode === 'jan') r = 2.1 * Math.sqrt(n)
+  const scale = 1.55 * 0.155 ** density
+  // keeps a single report easy to see without inflating the big dots
+  const floor = 6 * sparse
+  let r = Math.sqrt(scale ** 2 * n + floor) + 0.29 * density
+  if (mode === 'jan') r = Math.sqrt(2.1 ** 2 * n + 4)
   if (phone.matches) r *= 0.72
   return Math.max(0.55, r)
 }
@@ -218,19 +227,6 @@ map.on('move', () => {
   positionLabels()
   if (interactive) paint()
 })
-map.getContainer().addEventListener(
-  'wheel',
-  (event) => {
-    if (!interactive || !(event.ctrlKey || event.metaKey)) return
-    event.preventDefault()
-    const delta = Math.max(-1, Math.min(1, event.deltaY * 0.01))
-    map.zoomTo(map.getZoom() - delta, {
-      around: map.unproject([event.clientX * 2, event.clientY * 2]),
-      duration: 0,
-    })
-  },
-  { passive: false },
-)
 
 export function onPick(callback: (id: number) => void) {
   map.on('click', (event) => {
