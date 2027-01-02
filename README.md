@@ -1,6 +1,6 @@
 # Smash and grab
 
-[Open the Streamlit app](https://smashandgrab.streamlit.app/) to see daily counts and an ASCII map of reported thefts from vehicles in San Francisco for the latest month with data.
+[Open the Streamlit app](https://smashandgrab.streamlit.app/) to see daily counts for the latest month and explore the last 12 months of thefts from vehicles in San Francisco. Hold Ctrl or ⌘ and scroll to zoom, drag to pan, and select a circle to see incidents near that intersection.
 
 ## Data sources
 
@@ -12,7 +12,8 @@ GitHub Actions rebuilds the full history at 11 a.m. Pacific to include late and 
 
 ## Project structure
 
-- `app.py` renders the chart and map using assets in `assets/`.
+- `app.py` renders the page and daily chart.
+- `map_view.py` groups incidents by location and displays the interactive map and details.
 - `update_data.py` fetches, deduplicates and validates reports. It stores the refresh time in the Parquet metadata.
 - `data.py` caches incidents for an hour. It prefers a local snapshot, then the release, then the last 12 months directly from DataSF.
 - `.github/workflows/update-data.yml` publishes the snapshot.
