@@ -866,14 +866,12 @@ body:not(.active) #history .toggle {
   overscroll-behavior: contain;
 }
 #timeline {
-  --pull: 0;
   position: absolute;
   top: max(16px, env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
   z-index: 3;
   padding: 10px 16px;
-  overflow: hidden;
   white-space: nowrap;
   font-weight: 500;
   color: #ddd;
@@ -881,15 +879,6 @@ body:not(.active) #history .toggle {
   box-shadow: 0 3px 22px 7px #0006;
   border-radius: 12px;
 }
-#timeline:after {
-  content: '';
-  position: absolute;
-  inset: auto 0 0;
-  height: 3px;
-  background: var(--green);
-  transform: scaleX(var(--pull));
-  transform-origin: left;
-}
-#timeline.pulling {
+#timeline:hover {
   color: white;
 }

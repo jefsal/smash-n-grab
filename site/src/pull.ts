@@ -1,28 +1,35 @@
-import { home, interactive, map, reduced } from './map'
+import { reduced, setStretch, stretch } from './map'
 import { $ } from './overlays'
 
-const needed = 1300
-const stretch = 0.4
-const button = $('#timeline')
-const label = $('#timeline span')
-let pull = 0
-let shown = 0
-let peak = 0
+// distances are wheel pixels, speeds are pixels per millisecond
+const fullPull = 1600
+const flick = 2400
+const glide = 200
+// UIScrollView's rubber band: offset = (1 - 1 / (x * 0.55 / size + 1)) * size
+const reach = 2
+const give = 0.55 / (450 * reach)
+// the macOS return rate per second: fastest the moment the fingers lift
+const spring = 12.5
+let distance = 0
+let held = false
+let hold = 70
 let lastPull = 0
-let lastFrame = 0
+let samples: [number, number][] = []
+let from = 0
+let releasedAt = 0
 let frame = 0
-let breaking = false
 let leftAt = -Infinity
 
-export const pulling = () => pull > 0 || shown > 0
-export function justLeft(fresh: boolean) {
-  const time = performance.now() - leftAt
-  if (fresh) return breaking || time < 500
-  return breaking || time < 2000
-}
+const band = (x: number) => reach * (1 - 1 / (x * give + 1))
+const unband = (zoom: number) => (1 / (1 - zoom / reach) - 1) / give
 
-// gives easily at first, then resists more the further it goes
-const resist = (progress: number) => Math.log1p(9 * progress) / Math.log(10)
+export const pulling = () => held || stretch > 0
+
+export function justLeft(coasting: boolean, fresh: boolean) {
+  const time = performance.now() - leftAt
+  if (fresh) return time < 500
+  return coasting || time < 2000
+}
 
 function leave() {
   const length = document.documentElement.scrollHeight - innerHeight
@@ -33,82 +40,68 @@ function leave() {
   window.scrollTo({ top: length * 0.9, behavior })
 }
 
-function show() {
-  let progress = pull / needed
-  if (breaking) progress = 1
-  button.style.setProperty('--pull', String(progress))
-  button.classList.toggle('pulling', progress > 0.04)
-  label.textContent = 'Timeline'
-  if (progress > 0.04) label.textContent = 'Keep scrolling for the timeline'
-  if (reduced.matches) return
-  const { center, zoom } = home()
-  map.jumpTo({ center, zoom: zoom - stretch * shown })
+function speed() {
+  const end = samples.at(-1)![0]
+  const last = samples.filter(([time]) => end - time < 80)
+  const time = end - last[0][0]
+  // one lone event says nothing about speed
+  if (time < 5) return 0
+  return last.slice(1).reduce((sum, [, size]) => sum + size, 0) / time
 }
 
-function settle() {
-  shown = 0
-  const left = breaking
-  show()
-  breaking = false
-  if (left) leave()
-  show()
+function release() {
+  held = false
+  from = stretch
+  releasedAt = performance.now()
+}
+
+export function letGo() {
+  if (!held) return
+  if (distance + speed() * glide >= flick) leave()
+  release()
 }
 
 function step(now: number) {
   frame = 0
-  if (!interactive) {
-    cancelPull()
-    return
+  if (held && now - lastPull > hold) letGo()
+  if (held) {
+    const goal = band(distance)
+    setStretch(stretch + (goal - stretch) * 0.6)
+  } else {
+    const time = (Math.max(0, now - releasedAt) / 1000) * spring
+    let next = from * Math.exp(-time)
+    if (next < 0.002) next = 0
+    setStretch(next)
   }
-  const time = Math.min(50, now - lastFrame)
-  lastFrame = now
-  // a short hold lets two strokes on a small trackpad add up
-  if (now - lastPull > 220) pull *= Math.exp(-time / 80)
-  if (pull < 2) pull = 0
-  const goal = resist(pull / needed)
-  shown += (goal - shown) * (1 - Math.exp(-time / 45))
-  if (!pull && shown < 0.01) {
-    settle()
-    return
-  }
-  show()
-  frame = requestAnimationFrame(step)
+  if (pulling()) frame = requestAnimationFrame(step)
 }
 
 export function cancelPull() {
   cancelAnimationFrame(frame)
   frame = 0
-  pull = 0
-  shown = 0
-  breaking = false
-  button.style.setProperty('--pull', '0')
-  button.classList.remove('pulling')
-  label.textContent = 'Timeline'
+  held = false
 }
 
-// trackpad momentum fades, so the further below its peak the less it counts
-function force(size: number, gap: number) {
-  // a mouse wheel sends a few big, even clicks instead of a stream
-  if (size >= 80 && size > peak * 0.9 && gap > 40 && gap < 400) return 260
-  return Math.min(60, size * (size / peak) ** 2)
-}
-
-export function pullBack(size: number, gap: number, fresh: boolean) {
-  if (breaking) return
-  if (fresh) peak = 0
-  peak = Math.max(peak, size)
-  pull += force(size, gap)
-  lastPull = performance.now()
-  if (pull >= needed) {
-    breaking = true
-    pull = 0
+export function pullBack(size: number, time: number, gap: number) {
+  if (!held) {
+    held = true
+    distance = unband(stretch)
+    samples = []
+    hold = 70
   }
-  if (frame) return
-  lastFrame = lastPull
-  frame = requestAnimationFrame(step)
+  // notches on a mouse wheel arrive further apart than trackpad events
+  if (gap > 40 && gap < 200) {
+    hold = 200
+    if (size >= 100) size *= 2
+  }
+  distance += size
+  samples.push([time, size])
+  lastPull = performance.now()
+  if (distance >= fullPull) {
+    leave()
+    release()
+  }
+  if (!frame) frame = requestAnimationFrame(step)
 }
 
-button.onclick = () => {
-  cancelPull()
-  leave()
-}
+$('#timeline').onclick = leave

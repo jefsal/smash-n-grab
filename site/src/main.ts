@@ -1,6 +1,6 @@
 import { defaults, filter, format, load, reports, stages, type Data } from './data'
 import { chart, note, setup, update } from './explore'
-import { draw, reduced, setCamera, setPlaces } from './map'
+import { draw, reduced, setCamera, setPlaces, setStretch, stretch } from './map'
 import { $, dismiss } from './overlays'
 import './zoom'
 
@@ -116,11 +116,14 @@ function cacheRecent() {
   if (ready) {
     const target = $<HTMLCanvasElement>('#thin')
     const source = $<HTMLCanvasElement>('#dots')
+    const held = stretch
+    setStretch(0)
     setCamera(0.5, false, true)
     draw(recent, 'recent')
     target.width = source.width
     target.height = source.height
     target.getContext('2d')!.drawImage(source, 0, 0)
+    setStretch(held)
     previous = -1
   }
 }

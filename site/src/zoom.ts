@@ -1,11 +1,14 @@
 import { MercatorCoordinate } from 'maplibre-gl'
-import { home, interactive, map, reduced } from './map'
-import { cancelPull, justLeft, pullBack, pulling } from './pull'
+import { dropStretch, home, interactive, map, reduced } from './map'
+import { cancelPull, justLeft, letGo, pullBack, pulling } from './pull'
 
 const perPixel = 1 / 450
 let owner = 'page'
 let lastTime = 0
 let lastDelta = 0
+let coasting = false
+let fading = 0
+let reportsMomentum = false
 let target = 0
 let pointer: [number, number] = [0, 0]
 let homeward = false
@@ -27,11 +30,25 @@ function atHome() {
   return !frame && Math.abs(map.getZoom() - zoom) < 0.02 && distance < 2
 }
 
-// trackpad momentum only fades, so a pause, a turn or a jump means a new gesture
-function isNew(event: WheelEvent, delta: number) {
-  if (event.timeStamp - lastTime > 150) return true
-  if (delta * lastDelta < 0) return true
+function rises(delta: number) {
   return Math.abs(delta) > Math.abs(lastDelta) * 1.5 + 8
+}
+
+// tells whether the fingers have left the trackpad and only momentum is scrolling
+function coasts(event: WheelEvent, delta: number, paused: boolean) {
+  const flag = (event as WheelEvent & { momentum?: boolean }).momentum
+  if (flag) reportsMomentum = true
+  if (reportsMomentum) return Boolean(flag)
+  // other browsers do not say, so look for a few steadily shrinking events
+  const ratio = delta / lastDelta
+  if (paused || ratio < 0 || rises(delta)) {
+    fading = 0
+    return false
+  }
+  if (coasting) return true
+  if (ratio > 0.6 && ratio < 0.98) fading++
+  else fading = 0
+  return fading >= 4
 }
 
 function scrollsPanel(event: WheelEvent) {
@@ -73,8 +90,13 @@ function glide() {
   frame = requestAnimationFrame(glide)
 }
 
+function takeOver() {
+  if (!pulling()) return
+  cancelPull()
+  dropStretch()
+}
+
 function stop() {
-  if (pulling()) cancelPull()
   cancelAnimationFrame(frame)
   frame = 0
 }
@@ -110,12 +132,17 @@ function pinch(delta: number) {
 
 function onWheel(event: WheelEvent) {
   const delta = pixels(event)
-  const fresh = isNew(event, delta)
+  if (!delta) return
   const gap = event.timeStamp - lastTime
+  const wasCoasting = coasting
+  const turned = delta * lastDelta < 0
+  const risen = rises(delta)
+  coasting = coasts(event, delta, gap > 150)
+  const fresh = !coasting && (wasCoasting || turned || gap > 150)
   lastTime = event.timeStamp
   lastDelta = delta
   // the pull that broke free should not carry on through the whole story
-  if (owner === 'pull' && gap < 150 && justLeft(fresh)) {
+  if (owner === 'pull' && justLeft(coasting, fresh)) {
     event.preventDefault()
     return
   }
@@ -126,12 +153,12 @@ function onWheel(event: WheelEvent) {
   pointer = [event.clientX * 2, event.clientY * 2]
   if (event.ctrlKey || event.metaKey) {
     event.preventDefault()
-    if (pulling()) cancelPull()
+    takeOver()
     pinch(delta)
     return
   }
-  if (!delta || scrollsPanel(event)) return
-  if (fresh) {
+  if (scrollsPanel(event)) return
+  if (fresh || (owner === 'page' && !coasting && risen)) {
     owner = 'map'
     if (delta < 0 && (pulling() || atHome())) owner = 'pull'
   }
@@ -141,10 +168,11 @@ function onWheel(event: WheelEvent) {
   if (!event.cancelable && delta < 0) return
   event.preventDefault()
   if (owner === 'pull') {
-    pullBack(Math.abs(delta), gap, fresh)
+    if (coasting) letGo()
+    else pullBack(-delta, event.timeStamp, gap)
     return
   }
-  if (pulling()) cancelPull()
+  takeOver()
   scroll(delta)
 }
 

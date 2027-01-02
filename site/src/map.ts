@@ -121,14 +121,38 @@ let sparse = 0
 export let interactive = false
 let baseZoom = camera(0.5).zoom
 let lastCamera = -1
+let storyStep = 0.5
+const thin = document.querySelector<HTMLElement>('#thin')!
+export let stretch = 0
+
+function stretched(step: number) {
+  const { center, zoom } = camera(step)
+  return { center, zoom: zoom - stretch }
+}
+// pulls the camera back from the city, in zoom levels
+export function setStretch(value: number) {
+  if (reduced.matches) value = 0
+  if (value === stretch) return
+  stretch = value
+  map.jumpTo(stretched(storyStep))
+  // the cached dots were drawn without any stretch
+  thin.style.transform = `scale(${2 ** -stretch})`
+  if (!interactive) paint()
+}
+// keeps the camera where it is and lets normal zooming take over
+export function dropStretch() {
+  stretch = 0
+  thin.style.transform = ''
+}
 
 export function setCamera(p: number, active: boolean, force = false) {
   interactive = active
   const step = Math.min(0.5, p)
+  storyStep = step
   if (force) baseZoom = camera(0.5).zoom
   if (force || step !== lastCamera || (!active && map.isMoving())) {
     map.stop()
-    map.jumpTo(camera(step))
+    map.jumpTo(stretched(step))
     lastCamera = step
   }
   if (active) lastCamera = -1
